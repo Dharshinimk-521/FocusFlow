@@ -1,8 +1,5 @@
-//left side navigation to all the pages
-//links to all pages-aut adds active class when on that route
-//navlink is used to take u to another page n tells whether u are alr there
-import { NavLink } from 'react-router-dom';
-import { CalendarDays, LogIn, LogOut } from 'lucide-react';
+import { NavLink, Link } from 'react-router-dom';
+import { CalendarDays, LogIn, LogOut, HelpCircle } from 'lucide-react';
 import {
     LayoutDashboard,
     CheckSquare,
@@ -10,7 +7,7 @@ import {
     Timer,
     Trophy,
     BarChart2,
-    Zap //for logo
+    Zap
 } from 'lucide-react';
 import useUser from '../../hooks/useUser';
 
@@ -25,10 +22,10 @@ function Sidebar() {
         { to: '/focus',        label: 'Focus',       icon: <Timer           size={18} /> },
         { to: '/achievements', label: 'Achievements',icon: <Trophy          size={18} /> },
         { to: '/analytics',    label: 'Analytics',   icon: <BarChart2       size={18} /> },
+        { to: '/guide',        label: 'User Guide',  icon: <HelpCircle      size={18} /> },
     ];
 
     return (
-        //aside content
         <aside className='sidebar'>
             <div className='sidebar-logo'>
                 <Zap size={20} color="#378ADD" />
@@ -41,9 +38,7 @@ function Sidebar() {
                         key={link.to}
                         to={link.to}
                         end={link.to === '/'}
-                        className={({ isActive }) =>
-                            `sidebar-link ${isActive ? 'active' : ''}`
-                        }
+                        className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                     >
                         <span className='link-icon'>{link.icon}</span>
                         <span className='link-label'>{link.label}</span>
@@ -58,10 +53,18 @@ function Sidebar() {
                 flexDirection: 'column', 
                 gap: '12px' 
             }}>
-                {/* 1. If user is logged in, show username and sign-out button */}
                 {user ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Link 
+                            to="/profile" 
+                            style={{ 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: '8px', 
+                                textDecoration: 'none', 
+                                color: 'inherit' 
+                            }}
+                        >
                             <img
                                 src={profile?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.id}`}
                                 alt="Avatar"
@@ -78,7 +81,7 @@ function Sidebar() {
                             }}>
                                 {profile?.username || user.email.split('@')[0]}
                             </span>
-                        </div>
+                        </Link>
                         <button
                             onClick={logout}
                             style={{ 
@@ -99,7 +102,6 @@ function Sidebar() {
                         </button>
                     </div>
                 ) : (
-                    // 2. If guest mode, show the navigation link to Auth screen
                     <NavLink 
                         to="/login" 
                         className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}

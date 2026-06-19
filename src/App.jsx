@@ -11,6 +11,8 @@ import Achievements from './pages/Achievements';
 import Analytics from './pages/Analytics';
 import Weekly from './pages/Weekly';
 import Auth from './components/auth/Auth';
+import Profile from './pages/Profile';
+import Guide from './pages/Guide';
 
 import './styles/index.css';
 import './styles/theme.css';
@@ -20,7 +22,6 @@ function App() {
     const { theme, toggleTheme } = useTheme();
     const { loading, user, newlyUnlockedBadge, setNewlyUnlockedBadge } = useUser();
 
-    // 1. Sleek loading splash screen to prevent UI flashes during auth resolution
     if (loading) {
         return (
             <div className={`loading-screen ${theme}`} style={{
@@ -56,7 +57,7 @@ function App() {
         <div className={theme}>
             <BrowserRouter>
                 <Sidebar />
-                <div className="app-body"> {/* Sits next to sidebar */}
+                <div className="app-body"> {/* sits next to sidebar */}
                     <Navbar theme={theme} toggleTheme={toggleTheme} />
                     
                     <main className="main-content">
@@ -68,8 +69,10 @@ function App() {
                             <Route path="/focus"        element={<Focus />} />
                             <Route path="/achievements" element={<Achievements />} />
                             <Route path="/analytics"    element={<Analytics />} />
+                            <Route path="/profile"      element={<Profile />} />
+                            <Route path="/guide"        element={<Guide />} />
                             
-                            {/* Route to the login page (Redirects to dashboard if logged in) */}
+                            {/* Auth Page */}
                             <Route 
                                 path="/login" 
                                 element={user ? <Navigate to="/" replace /> : <Auth />} 
@@ -79,7 +82,7 @@ function App() {
                 </div>
             </BrowserRouter>
 
-            {/* 2. Achievement Celebration Modal Overlay */}
+            {/* Achievement Milestone Modal */}
             {newlyUnlockedBadge && (
                 <div style={{
                     position: 'fixed',

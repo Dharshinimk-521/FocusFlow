@@ -1,17 +1,11 @@
-// global state — tasks, habits, sessions available everywhere
-// Context API — solves "prop drilling"
-// prop drilling = passing data through many components just to reach one deep child
-// context = put data in one place, any component grabs it directly
-import { createContext, useState, useEffect, useCallback,useRef } from 'react';
+import { createContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import useLocalStorage from '../hooks/useLocalStorage';
 import badges from '../data/badges';
 import confetti from 'canvas-confetti';
 
-// // createContext makes a "container" that holds shared dat
-const UserContext = createContext(null)
+const UserContext = createContext(null);
 
-// Helper function to calculate Monday date string for current week
 function getWeekStart() {
   const d = new Date();
   const day = d.getDay();
@@ -19,14 +13,20 @@ function getWeekStart() {
   d.setDate(d.getDate() + diff);
   return d.toISOString().split('T')[0];
 }
-// provider(wrapper component) — wraps the whole app
-// any component INSIDE it can access the value
+
 export function UserProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Fallback states for unauthenticated users (Guest Mode)
+  // --- TIMER STATE LIFTED GLOBALLY ---
+  const [timeLeft, setTimeLeft] = useState(25 * 60);
+  const [isRunning, setIsRunning] = useState(false);
+  const [timerMode, setTimerMode] = useState('Focus');
+  const [timerTotal, setTimerTotal] = useState(25 * 60);
+  const timerIntervalRef = useRef(null);
+
+  // --- LOCAL GUEST STORAGE FALLBACKS ---
   const [localTasks, setLocalTasks] = useLocalStorage('tasks', []);
   const [localHabits, setLocalHabits] = useLocalStorage('habits', []);
   const [localWeeklyTasks, setLocalWeeklyTasks] = useLocalStorage('weeklyTasks', {
@@ -41,7 +41,7 @@ export function UserProvider({ children }) {
     () => JSON.parse(localStorage.getItem('focusDailyLog') || '{}')
   );
 
-  // Active States accessed by the app components
+  // --- ACTIVE DATA STATES ---
   const [tasks, setTasks] = useState([]);
   const [habits, setHabits] = useState([]);
   const [weeklyTasks, setWeeklyTasks] = useState({
@@ -53,17 +53,16 @@ export function UserProvider({ children }) {
   const [dailyFocusLog, setDailyFocusLog] = useState({});
   const [weeklyHistory, setWeeklyHistory] = useState([]);
 
-  // Achievement pop-up tracking states
+  // --- ACHIEVEMENTS POP-UP STATES ---
   const [newlyUnlockedBadge, setNewlyUnlockedBadge] = useState(null);
   const previouslyUnlockedIds = useRef(null);
-  // 1. Listen to Supabase Auth State Changes
+
+  
   useEffect(() => {
-    // if there is already an active logged-in session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
       if (!session) setLoading(false);
     });
-    // Listen for authentication changes
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
@@ -72,10 +71,11 @@ export function UserProvider({ children }) {
         setLoading(false);
       }
     });
+
     return () => subscription.unsubscribe();
   }, []);
-   
-  // 2. Fetch profile info
+
+  
   const fetchProfile = useCallback(async (userId) => {
     try {
       const { data, error } = await supabase
@@ -88,14 +88,17 @@ export function UserProvider({ children }) {
       console.error('Error fetching profile:', err);
     }
   }, []);
-  // 3. Load entire user dashboard state from Supabase
+
+  
   const fetchSupabaseData = useCallback(async (userId) => {
     setLoading(true);
     const today = new Date().toISOString().split('T')[0];
     const currentWeekStart = getWeekStart();
+
     try {
       await fetchProfile(userId);
-      // Fetch Tasks
+
+      // Tasks
       const { data: dbTasks } = await supabase
         .from('tasks')
         .select('*')
@@ -104,26 +107,25 @@ export function UserProvider({ children }) {
       if (dbTasks) {
         setTasks(dbTasks.map(t => ({
           id: t.id,
-          text: t.title, // Map backend 'title' column to frontend expected 'text' property
+          text: t.title,
           priority: t.priority,
           completed: t.completed,
           category: t.category || 'General',
           createdAt: t.created_at
         })));
       }
-      // Fetch Habits
+
+      // Habits
       const { data: dbHabits } = await supabase
         .from('habits')
         .select('*')
         .eq('user_id', userId)
         .order('created_at', { ascending: true });
       if (dbHabits) {
-        // Daily Habit Reset Check
         const processedHabits = dbHabits.map(h => {
           let completedToday = h.completed_today;
           if (h.last_done !== today && completedToday) {
             completedToday = false;
-            // Update in DB asynchronously
             supabase.from('habits').update({ completed_today: false }).eq('id', h.id).then();
           }
           return {
@@ -136,7 +138,8 @@ export function UserProvider({ children }) {
         });
         setHabits(processedHabits);
       }
-      // Fetch Focus Sessions
+
+      // Focus Sessions
       const { data: dbSessions } = await supabase
         .from('focus_sessions')
         .select('*')
@@ -150,7 +153,8 @@ export function UserProvider({ children }) {
         });
         setDailyFocusLog(log);
       }
-      // Fetch Weekly Planner
+
+      // Weekly Tasks
       const { data: dbWeeklyTasks } = await supabase
         .from('weekly_tasks')
         .select('*')
@@ -167,7 +171,8 @@ export function UserProvider({ children }) {
         });
       }
       setWeeklyTasks(weeklyStructure);
-      // Fetch Current Weekly Goal/Reward
+
+      // Weekly Goal/Reward
       const { data: dbWeeklyGoal } = await supabase
         .from('weekly_goals')
         .select('*')
@@ -181,22 +186,54 @@ export function UserProvider({ children }) {
         setWeeklyGoal('');
         setWeeklyReward('');
       }
-      // Fetch Weekly History Logs (Extra Feature)
+
+      // Weekly History Logs
       const { data: dbHistory } = await supabase
         .from('weekly_goals')
         .select('*')
         .eq('user_id', userId)
         .order('week_start', { ascending: true });
       if (dbHistory) setWeeklyHistory(dbHistory);
+
     } catch (err) {
       console.error('Error fetching Supabase data:', err);
     } finally {
       setLoading(false);
     }
   }, [fetchProfile]);
-  // Coordinator to toggle between Supabase fetch and LocalStorage sync
+
+  // Pomodoro: declare logFocusSession before the timer useEffect uses it
+  const logFocusSession = useCallback(async () => {
+    const today = new Date().toISOString().split('T')[0];
+    if (user) {
+      const { data, error } = await supabase
+        .from('focus_sessions')
+        .insert({ user_id: user.id, duration_minutes: 25 })
+        .select()
+        .single();
+      if (!error && data) {
+        setSessions(prev => prev + 1);
+        setDailyFocusLog(prev => ({ ...prev, [today]: (prev[today] || 0) + 1 }));
+      }
+    } else {
+      const nextSessions = localSessions + 1;
+      setLocalSessions(nextSessions);
+      localStorage.setItem('focusSessions', nextSessions);
+
+      const log = { ...localDailyLog };
+      log[today] = (log[today] || 0) + 1;
+      setLocalDailyLog(log);
+      localStorage.setItem('focusDailyLog', JSON.stringify(log));
+
+      setSessions(nextSessions);
+      setDailyFocusLog(log);
+    }
+  }, [user, localSessions, localDailyLog, supabase]);
+
   useEffect(() => {
     if (user) {
+      // defer to microtask to avoid synchronous cascading renders
+      //  if fetchSupabaseData sets state synchronously
       Promise.resolve().then(() => fetchSupabaseData(user.id));
     } else {
       Promise.resolve().then(() => {
@@ -204,24 +241,51 @@ export function UserProvider({ children }) {
         const today = new Date().toISOString().split('T')[0];
         const resetLocal = localHabits.map(h => {
           if (h.lastDone !== today && h.completedToday) {
-          return { ...h, completedToday: false };
-        }
-        return h;
+            return { ...h, completedToday: false };
+          }
+          return h;
+        });
+        setHabits(resetLocal);
+        setWeeklyTasks(localWeeklyTasks);
+        setWeeklyGoal(localWeeklyGoal);
+        setWeeklyReward(localWeeklyReward);
+        setSessions(localSessions);
+        setDailyFocusLog(localDailyLog);
       });
-    
-      setHabits(resetLocal);
-      setWeeklyTasks(localWeeklyTasks);
-      setWeeklyGoal(localWeeklyGoal);
-      setWeeklyReward(localWeeklyReward);
-      setSessions(localSessions);
-      setDailyFocusLog(localDailyLog);
-      setWeeklyHistory([]);
-      setLoading(false);
-    });
-  }
-  }, [user, localTasks, localHabits, localWeeklyTasks, localWeeklyGoal, localWeeklyReward, localSessions, localDailyLog, fetchSupabaseData]);
+    }
+  }, [
+    user,
+    fetchSupabaseData,
+    localTasks,
+    localHabits,
+    localWeeklyTasks,
+    localWeeklyGoal,
+    localWeeklyReward,
+    localSessions,
+    localDailyLog,
+  ]);
 
-  // Achievement pop-up listener (Runs calculations on stats change)
+
+
+  useEffect(() => {
+    if (!isRunning) return;
+
+    timerIntervalRef.current = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timerIntervalRef.current);
+          setIsRunning(false);
+          logFocusSession(); // Auto log when session reaches 0
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timerIntervalRef.current);
+  }, [isRunning,logFocusSession]);
+
+  
   useEffect(() => {
     if (loading) return;
 
@@ -230,16 +294,18 @@ export function UserProvider({ children }) {
       completedHabits: habits.filter(h => h.completedToday).length,
       bestStreak: habits.length > 0 ? Math.max(...habits.map(h => h.streak)) : 0,
       sessions,
-      // True only if every habit is completed today
       allHabitsToday: habits.length > 0 && habits.every(h => h.completedToday),
     };
+
     const currentlyUnlocked = badges.filter(b => b.condition(stats)).map(b => b.id);
-    // First run after page load
+
     if (previouslyUnlockedIds.current === null) {
       previouslyUnlockedIds.current = currentlyUnlocked;
       return;
     }
+
     const newlyUnlocked = currentlyUnlocked.filter(id => !previouslyUnlockedIds.current.includes(id));
+
     if (newlyUnlocked.length > 0) {
       const badge = badges.find(b => b.id === newlyUnlocked[0]);
       if (badge) {
@@ -252,23 +318,27 @@ export function UserProvider({ children }) {
         });
       }
     }
+
     previouslyUnlockedIds.current = currentlyUnlocked;
   }, [tasks, habits, sessions, loading]);
+
   const updateLocalTasks = (newTasks) => {
     setTasks(newTasks);
     setLocalTasks(newTasks);
   };
+
   const updateLocalHabits = (newHabits) => {
     setHabits(newHabits);
     setLocalHabits(newHabits);
   };
+
   // --- ACTIONS HANDLERS ---
   const logout = async () => {
     await supabase.auth.signOut();
   };
-  // Add Task
+
+  // Tasks
   const addTask = async (newTask) => {
-    
     if (user) {
       const { data, error } = await supabase
         .from('tasks')
@@ -281,8 +351,6 @@ export function UserProvider({ children }) {
         })
         .select()
         .single();
-        //add it to the state
-        
       if (!error && data) {
         setTasks(prev => [...prev, {
           id: data.id,
@@ -293,19 +361,18 @@ export function UserProvider({ children }) {
           createdAt: data.created_at
         }]);
       }
-      
     } else {
       const added = [...tasks, newTask];
       updateLocalTasks(added);
     }
   };
-  // Toggle Task Completion
+
   const completeTask = async (id) => {
     const updated = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
     if (user) {
       const target = tasks.find(t => t.id === id);
       if (target) {
-        setTasks(updated); // Optimistic UI update
+        setTasks(updated);
         const { error } = await supabase.from('tasks').update({ completed: !target.completed }).eq('id', id);
         if (error) fetchSupabaseData(user.id);
       }
@@ -313,7 +380,7 @@ export function UserProvider({ children }) {
       updateLocalTasks(updated);
     }
   };
-  // Delete Task
+
   const deleteTask = async (id) => {
     const filtered = tasks.filter(t => t.id !== id);
     if (user) {
@@ -324,7 +391,8 @@ export function UserProvider({ children }) {
       updateLocalTasks(filtered);
     }
   };
-  // Add Habit
+
+  // Habits
   const addHabit = async (newHabit) => {
     if (user) {
       const { data, error } = await supabase
@@ -351,17 +419,21 @@ export function UserProvider({ children }) {
       updateLocalHabits(added);
     }
   };
-  // Complete Habit (Handles Streaks)
+
   const completeHabit = async (id) => {
     const today = new Date().toISOString().split('T')[0];
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayStr = yesterday.toISOString().split('T')[0];
+
     const target = habits.find(h => h.id === id);
     if (!target || target.completedToday) return;
+
     const streakContinues = target.lastDone === yesterdayStr;
     const nextStreak = streakContinues ? target.streak + 1 : 1;
+
     const updated = habits.map(h => h.id === id ? { ...h, completedToday: true, lastDone: today, streak: nextStreak } : h);
+
     if (user) {
       setHabits(updated);
       const { error } = await supabase
@@ -373,7 +445,7 @@ export function UserProvider({ children }) {
       updateLocalHabits(updated);
     }
   };
-  // Delete Habit
+
   const deleteHabit = async (id) => {
     const filtered = habits.filter(h => h.id !== id);
     if (user) {
@@ -384,32 +456,10 @@ export function UserProvider({ children }) {
       updateLocalHabits(filtered);
     }
   };
-  // Log Pomodoro Sessions
-  const logFocusSession = async () => {
-    const today = new Date().toISOString().split('T')[0];
-    if (user) {
-      const { data, error } = await supabase
-        .from('focus_sessions')
-        .insert({ user_id: user.id, duration_minutes: 25 })
-        .select()
-        .single();
-      if (!error && data) {
-        setSessions(prev => prev + 1);
-        setDailyFocusLog(prev => ({ ...prev, [today]: (prev[today] || 0) + 1 }));
-      }
-    } else {
-      const nextSessions = localSessions + 1;
-      setLocalSessions(nextSessions);
-      localStorage.setItem('focusSessions', nextSessions);
-      const log = { ...localDailyLog };
-      log[today] = (log[today] || 0) + 1;
-      setLocalDailyLog(log);
-      localStorage.setItem('focusDailyLog', JSON.stringify(log));
-      setSessions(nextSessions);
-      setDailyFocusLog(log);
-    }
-  };
-  // Add Weekly Task
+
+
+
+  // Weekly Planner
   const addWeeklyTask = async (day, text) => {
     const weekStart = getWeekStart();
     if (user) {
@@ -431,16 +481,18 @@ export function UserProvider({ children }) {
       setLocalWeeklyTasks(updated);
     }
   };
-  // Toggle Weekly Task
+
   const toggleWeeklyTask = async (day, id) => {
     const dayTasks = weeklyTasks[day] || [];
     const target = dayTasks.find(t => t.id === id);
     if (!target) return;
+
     const updated = {
       ...weeklyTasks,
       [day]: dayTasks.map(t => t.id === id ? { ...t, done: !t.done } : t)
     };
     setWeeklyTasks(updated);
+
     if (user) {
       const { error } = await supabase.from('weekly_tasks').update({ done: !target.done }).eq('id', id);
       if (error) fetchSupabaseData(user.id);
@@ -448,11 +500,12 @@ export function UserProvider({ children }) {
       setLocalWeeklyTasks(updated);
     }
   };
-  // Delete Weekly Task
+
   const deleteWeeklyTask = async (day, id) => {
     const dayTasks = weeklyTasks[day] || [];
     const updated = { ...weeklyTasks, [day]: dayTasks.filter(t => t.id !== id) };
     setWeeklyTasks(updated);
+
     if (user) {
       const { error } = await supabase.from('weekly_tasks').delete().eq('id', id);
       if (error) fetchSupabaseData(user.id);
@@ -460,15 +513,16 @@ export function UserProvider({ children }) {
       setLocalWeeklyTasks(updated);
     }
   };
-  // Save Weekly Goal and Reward (Upsert Row)
+
   const saveWeeklyGoalAndReward = async (goalText, rewardText) => {
     const weekStart = getWeekStart();
     setWeeklyGoal(goalText);
     setWeeklyReward(rewardText);
+
     if (user) {
       const { data, error } = await supabase
-        .from('weekly_goals')//upsert-if row exist update else insert
-        .upsert({ user_id: user.id, week_start: weekStart, goal: goalText, reward: rewardText }, { onConflict: 'user_id,week_start' })//onedoal per user,per week
+        .from('weekly_goals')
+        .upsert({ user_id: user.id, week_start: weekStart, goal: goalText, reward: rewardText }, { onConflict: 'user_id,week_start' })
         .select();
       if (error) {
         console.error('Error saving weekly goal:', error);
@@ -481,7 +535,6 @@ export function UserProvider({ children }) {
             return updated;
           } else {
             const next = [...prev, data[0]];
-            //sort-oldest week first
             return next.sort((a, b) => new Date(a.week_start) - new Date(b.week_start));
           }
         });
@@ -491,7 +544,7 @@ export function UserProvider({ children }) {
       setLocalWeeklyReward(rewardText);
     }
   };
-  // Save weekly consistency score
+
   const logWeeklyConsistencyScore = async (score) => {
     const weekStart = getWeekStart();
     if (user) {
@@ -514,12 +567,13 @@ export function UserProvider({ children }) {
       }
     }
   };
-  // Clear Weekly Planner
+
   const resetWeeklyTasks = async () => {
     const cleared = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] };
     setWeeklyTasks(cleared);
     setWeeklyGoal('');
     setWeeklyReward('');
+
     if (user) {
       const weekStart = getWeekStart();
       await supabase.from('weekly_tasks').delete().eq('user_id', user.id).eq('week_start', weekStart);
@@ -530,10 +584,12 @@ export function UserProvider({ children }) {
       setLocalWeeklyReward('');
     }
   };
+
   const completedTasks = tasks.filter(t => t.completed).length;
   const completedHabits = habits.filter(h => h.completedToday).length;
   const bestStreak = habits.length > 0 ? Math.max(...habits.map(h => h.streak)) : 0;
   const habitRate = habits.length > 0 ? Math.round((completedHabits / habits.length) * 100) : 0;
+
   return (
     <UserContext.Provider value={{
       user,
@@ -550,6 +606,14 @@ export function UserProvider({ children }) {
       weeklyHistory,
       newlyUnlockedBadge,
       setNewlyUnlockedBadge,
+      timeLeft,
+      isRunning,
+      timerMode,
+      timerTotal,
+      setTimeLeft,
+      setIsRunning,
+      setTimerMode,
+      setTimerTotal,
       addTask,
       completeTask,
       deleteTask,
@@ -572,4 +636,5 @@ export function UserProvider({ children }) {
     </UserContext.Provider>
   );
 }
+
 export default UserContext;
