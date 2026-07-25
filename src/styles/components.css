@@ -839,6 +839,44 @@
     font-size: 13px;
 }
 
+/* ---- notification badge pill ---- */
+.sidebar-badge {
+    margin-left: auto;
+    background: #e5763e;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sidebar-link.active .sidebar-badge {
+    background: #c53030;
+}
+
+.dark .sidebar-badge {
+    background: #fc8181;
+    color: #1a202c;
+}
+
+.dark .sidebar-link.active .sidebar-badge {
+    background: #feb2b2;
+    color: #1a202c;
+}
+
+@keyframes badge-pop {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
 /* ---- footer ---- */
 .sidebar-footer {
     padding: 0.5rem;
