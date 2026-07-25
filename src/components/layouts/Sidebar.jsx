@@ -12,17 +12,30 @@ import {
 import useUser from '../../hooks/useUser';
 
 function Sidebar() {
-    const { user, profile, logout } = useUser();
+    const { user, profile, logout, tasks, habits, weeklyTasks } = useUser();
+
+    // --- Compute notification counts ---
+    // Tasks: how many are NOT completed
+    const pendingTaskCount = tasks.filter(t => !t.completed).length;
+
+    // Habits: how many are NOT completed today
+    const pendingHabitCount = habits.filter(h => !h.completedToday).length;
+
+    // Weekly: how many undone tasks exist for TODAY's day
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const todayKey = dayNames[new Date().getDay()];
+    const todayWeeklyTasks = weeklyTasks[todayKey] || [];
+    const pendingWeeklyCount = todayWeeklyTasks.filter(t => !t.done).length;
 
     const links = [
-        { to: '/',             label: 'Dashboard',   icon: <LayoutDashboard size={18} /> },
-        { to: '/tasks',        label: 'Tasks',       icon: <CheckSquare     size={18} /> },
-        { to: '/weekly',       label: 'Weekly',      icon: <CalendarDays    size={18} /> },
-        { to: '/habits',       label: 'Habits',      icon: <Flame           size={18} /> },
-        { to: '/focus',        label: 'Focus',       icon: <Timer           size={18} /> },
-        { to: '/achievements', label: 'Achievements',icon: <Trophy          size={18} /> },
-        { to: '/analytics',    label: 'Analytics',   icon: <BarChart2       size={18} /> },
-        { to: '/guide',        label: 'User Guide',  icon: <HelpCircle      size={18} /> },
+        { to: '/',             label: 'Dashboard',   icon: <LayoutDashboard size={18} />, badge: 0 },
+        { to: '/tasks',        label: 'Tasks',       icon: <CheckSquare     size={18} />, badge: pendingTaskCount },
+        { to: '/weekly',       label: 'Weekly',      icon: <CalendarDays    size={18} />, badge: pendingWeeklyCount },
+        { to: '/habits',       label: 'Habits',      icon: <Flame           size={18} />, badge: pendingHabitCount },
+        { to: '/focus',        label: 'Focus',       icon: <Timer           size={18} />, badge: 0 },
+        { to: '/achievements', label: 'Achievements',icon: <Trophy          size={18} />, badge: 0 },
+        { to: '/analytics',    label: 'Analytics',   icon: <BarChart2       size={18} />, badge: 0 },
+        { to: '/guide',        label: 'User Guide',  icon: <HelpCircle      size={18} />, badge: 0 },
     ];
 
     return (
@@ -42,6 +55,9 @@ function Sidebar() {
                     >
                         <span className='link-icon'>{link.icon}</span>
                         <span className='link-label'>{link.label}</span>
+                        {link.badge > 0 && (
+                            <span className='sidebar-badge'>{link.badge > 9 ? '9+' : link.badge}</span>
+                        )}
                     </NavLink>
                 ))}
             </nav>
