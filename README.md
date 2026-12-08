@@ -42,7 +42,7 @@ Not just a todo app — everything you need in one place.
 - Priority levels — High 🔴 / Medium 🟡 / Low 🟢
 - Filter by All / Active / Completed
 - Progress bar showing completion
-- Persists across refresh via localStorage
+  -Synced to your account via Supabase (cached locally)
 
 ### 🔥 Habits
 
@@ -79,6 +79,7 @@ Not just a todo app — everything you need in one place.
 - Habit completion rate — percentage
 - Per-habit streak breakdown
 - Powered by Recharts
+- Weekly view
 
 ### 🗓 Activity Heatmap
 
@@ -98,86 +99,162 @@ Not just a todo app — everything you need in one place.
 - Smooth transition
 - Every component themed
 
+### Accounts & Sync feature block
+
+- Sign up and sign in
+- Tasks and habits sync to your account through Authentication, and the local cache keeps the app usable offline.
+
 ---
+
+## 🧪 Testing & Performance
+
+All measurements were taken on the existing app; no application code was changed for them.
+
+### Unit tests (Vitest 5.1.2, V8 coverage)
+
+29 tests across three utility modules, all passing:
+
+| Test file                   |  Tests |
+| --------------------------- | -----: |
+| `helpers.test.js`           |     12 |
+| `dateUtils.test.js`         |      6 |
+| `achievementsUtils.test.js` |     11 |
+| **Total**                   | **29** |
+
+Coverage of those three modules: **100%** statements (37/37), branches (4/4), functions (18/18) and lines (34/34).
+
+**Scope:** coverage covers these utility modules only. Components, hooks and pages are not tested yet.
+
+### Production bundle (Vite 8.0.16)
+
+| Asset               |       Raw |      Gzip |
+| ------------------- | --------: | --------: |
+| JavaScript (1 file) | 848.04 kB | 247.98 kB |
+| CSS (1 file)        |  25.56 kB |   4.57 kB |
+
+2,392 modules transformed in 5.06 s. Everything ships as a single JavaScript chunk, and Vite warns that it exceeds 500 kB.
+
+### Lighthouse (deployed app, Chrome Incognito, median of 3 runs)
+
+| Category       | Mobile | Desktop |
+| -------------- | -----: | ------: |
+| Performance    |     79 |      99 |
+| Accessibility  |     88 |      88 |
+| Best Practices |     96 |     100 |
+| SEO            |     91 |      91 |
+
+| Metric                   | Mobile | Desktop |
+| ------------------------ | -----: | ------: |
+| First Contentful Paint   |  2.7 s |   0.6 s |
+| Largest Contentful Paint |  4.8 s |   0.6 s |
+| Total Blocking Time      | 270 ms |    0 ms |
+| Cumulative Layout Shift  |  0.013 |       0 |
+
+Raw reports are in [`performance/`](performance/).
+
+**Known issues found by the audit**
+
+- Mobile LCP of 4.8 s is the main weakness. Lighthouse estimates 172 KiB of unused JavaScript, which points to code-splitting the heavier pages such as the Recharts analytics.
+- Accessibility: some buttons have no accessible name, and some colour combinations have insufficient contrast.
+- SEO: the page has no meta description.
+
+**Limitations:** Lighthouse is lab data from one machine, and scores vary between runs (mobile Performance was 72, 79 and 79).
+
+### Reproduce
+
+```bash
+npm test -- --run        # run the tests
+npm run coverage         # coverage report in coverage/
+npm run build            # bundle sizes
+```
+
+Lighthouse: Chrome DevTools → Lighthouse tab, on the deployed URL in an Incognito window.
 
 ## 🗂 Project Structure
 
 ```
-src/
-│
-├── components/
-│   ├── layout/
-│   │   ├── Navbar.jsx
-│   │   ├── Sidebar.jsx
-│   │   └── ThemeToggle.jsx
-│   │
-│   ├── dashboard/
-│   │   ├── GreetingCard.jsx
-│   │   ├── StreakCard.jsx
-│   │   ├── ProgressCard.jsx
-│   │   ├── WeatherWidget.jsx
-│   │   ├── QuoteWidget.jsx
-│   │   └── HeatmapWidget.jsx
-│   │
-│   ├── tasks/
-│   │   ├── TaskForm.jsx
-│   │   ├── TaskList.jsx
-│   │   └── TaskItem.jsx
-│   │
-│   ├── habits/
-│   │   ├── HabitForm.jsx
-│   │   ├── HabitList.jsx
-│   │   └── HabitItem.jsx
-│   │
-│   ├── focus/
-│   │   ├── Timer.jsx
-│   │   └── SessionStats.jsx
-│   │
-│   ├── achievements/
-│   │   └── BadgeCard.jsx
-│   │
-│   └── analytics/
-│       ├── TasksChart.jsx
-│       ├── FocusChart.jsx
-│       └── HabitChart.jsx
-│
-├── pages/
-│   ├── Dashboard.jsx
-│   ├── Tasks.jsx
-│   ├── Habits.jsx
-│   ├── Focus.jsx
-│   ├── Achievements.jsx
-│   └── Analytics.jsx
-│
-├── hooks/
-│   ├── useLocalStorage.js
-│   ├── useTimer.js
-│   ├── useTheme.js
-│   └── useWeather.js
-    └── useUser.js
-│
-├── context/
-│   └── UserContext.jsx
-│
-├── data/
-│   ├── badges.js
-│   └── quotes.js
-│
-├── constants/
-│   └── index.js
-│
-├── utils/
-│   ├── helpers.js
-│   ├── dateUtils.js
-│   └── achievementUtils.js
-│
-├── styles/
+FocusFlow/
+├── src/
+│   ├── components/
+│   │   ├── achievements/
+│   │   │   ├── BadgeCard.jsx
+│   │   │   ├── BadgeGrid.jsx
+│   │   │   └── BadgeProgress.jsx
+│   │   ├── analytics/
+│   │   │   ├── FocusChart.jsx
+│   │   │   ├── HabitChart.jsx
+│   │   │   └── TaskChart.jsx
+│   │   ├── auth/
+│   │   │   └── Auth.jsx
+│   │   ├── dashboard/
+│   │   │   ├── GreetingCard.jsx
+│   │   │   ├── HeatmapWidget.jsx
+│   │   │   ├── ProgressCard.jsx
+│   │   │   ├── QuoteWidget.jsx
+│   │   │   ├── StreakCard.jsx
+│   │   │   └── WeatherWidget.jsx
+│   │   ├── focus/
+│   │   │   ├── SessionStats.jsx
+│   │   │   └── Timer.jsx
+│   │   ├── habits/
+│   │   │   ├── HabitForm.jsx
+│   │   │   ├── HabitItem.jsx
+│   │   │   └── HabitList.jsx
+│   │   ├── layouts/
+│   │   │   ├── Navbar.jsx
+│   │   │   ├── Sidebar.jsx
+│   │   │   └── ThemeToggle.jsx
+│   │   └── tasks/
+│   │       ├── TaskForm.jsx
+│   │       ├── TaskItem.jsx
+│   │       └── TaskList.jsx
+│   ├── context/
+│   │   └── UserContext.jsx
+│   ├── data/
+│   │   ├── badges.js
+│   │   └── quotes.js
+│   ├── hooks/
+│   │   ├── useLocalStorage.js
+│   │   ├── useTheme.js
+│   │   ├── useTimer.js
+│   │   ├── useUser.js
+│   │   └── useWeather.js
+│   ├── pages/
+│   │   ├── Achievements.jsx
+│   │   ├── Analytics.jsx
+│   │   ├── Dashboard.jsx
+│   │   ├── Focus.jsx
+│   │   ├── Guide.jsx
+│   │   ├── Habits.jsx
+│   │   ├── Profile.jsx
+│   │   ├── Tasks.jsx
+│   │   └── Weekly.jsx
+│   ├── styles/
+│   │   ├── auth.css
+│   │   ├── components.css
+│   │   ├── index.css
+│   │   ├── theme.css
+│   │   └── weekly.css
+│   ├── utils/
+│   │   ├── achievementsUtils.js
+│   │   ├── dateUtils.js
+│   │   └── helpers.js
+│   ├── App.jsx
 │   ├── index.css
-│   ├── theme.css
-│   └── components.css
+│   ├── main.jsx
+│   └── supabaseClient.js          # Supabase client (auth + cloud sync)
 │
-├── App.jsx
-└── main.jsx
+├── tests/                          # Vitest unit tests for the utility modules
+│   ├── helpers.test.js
+│   ├── dateUtils.test.js
+│   └── achievementsUtils.test.js
+│
+├── performance/                    # Raw Lighthouse reports (deployed app)
+│   ├── lighthouse-mobile.json
+│   └── lighthouse-desktop.json
+│
+├── screenshots/
+└── README.md
 ```
 
 ---
@@ -205,44 +282,48 @@ npm run dev
 
 ### Environment Variables
 
-No API keys required for core features.
-
-Create a `.env` file at the root if you want to use OpenWeatherMap instead of Open-Meteo:
+Create a `.env` file at the project root:
 
 ```env
-VITE_WEATHER_API_KEY=your_openweathermap_key_here
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
-Open-Meteo is used by default — completely free, no key needed.
+Weather (Open-Meteo) and quotes (ZenQuotes) need no key. Never commit `.env`.
 
 ---
 
 ## 🛠 Tech Stack
 
-| Tool            | Purpose                      |
-| --------------- | ---------------------------- |
-| React 18        | UI framework                 |
-| Vite            | Build tool                   |
-| React Router v6 | Client-side routing          |
-| Recharts        | Analytics charts             |
-| Lucide React    | Icons                        |
-| Open-Meteo API  | Weather — no key needed      |
-| ZenQuotes API   | Daily quotes — no key needed |
-| localStorage    | Data persistence             |
+| Tool                 | Purpose                                             |
+| -------------------- | --------------------------------------------------- |
+| React                | UI framework                                        |
+| Vite 8               | Build tool                                          |
+| React Router         | Client-side routing                                 |
+| Supabase             | User authentication and cloud data sync             |
+| Context API          | Global user/auth state (`UserContext`)              |
+| Recharts             | Analytics charts                                    |
+| Lucide React         | Icons                                               |
+| Open-Meteo API       | Weather, no key needed                              |
+| ZenQuotes API        | Daily quotes, no key needed                         |
+| localStorage         | Local cache, offline fallback and theme persistence |
+| Vitest + V8 coverage | Unit tests and coverage                             |
+| Lighthouse           | Performance, accessibility and SEO audits           |
+| Vercel               | Hosting                                             |
 
 ---
 
 ## 📦 Dependencies
 
 ```bash
-npm install react-router-dom recharts lucide-react
+npm install react-router-dom recharts lucide-react @supabase/supabase-js
 ```
 
 ---
 
 ## 🗺 Roadmap
 
-### v1.0 — Current
+### v1.0 — Shipped
 
 - [x] Tasks with priority
 - [x] Habits with streaks
@@ -255,18 +336,25 @@ npm install react-router-dom recharts lucide-react
 - [x] Dark/light mode
 - [x] localStorage persistence
 
-### v2.0 — Planned
+### v2.0 — Shipped
 
-- [ ] User authentication
-- [ ] Cloud sync via Supabase
-- [ ] Mobile responsive layout
-- [ ] Task due dates
-- [ ] Habit categories
-- [ ] Weekly/monthly analytics view
+- [x] User authentication
+- [x] Cloud sync via Supabase
+- [x] Mobile responsive layout
+- [x] Task due dates
+- [x] Habit categories
+- [x] Weekly/monthly analytics view
+
+### Next (from the Lighthouse audit)
+
+- [ ] Code-split heavy pages (e.g. the Recharts analytics) to cut unused JavaScript and improve mobile LCP
+- [ ] Fix accessibility issues: accessible names for icon buttons, colour contrast
+- [ ] Add a meta description
+- [ ] Add tests for components and hooks
 
 ## Architecture
 
-Context API setup ready for v2 cloud sync feature
+Global user/auth state lives in UserContext. Data syncs to Supabase, with localStorage as a local cache and fallback.
 
 ---
 
@@ -291,7 +379,7 @@ Copyright (c) 2026
 
 ---
 
-## 🙏 Credits
+## Credits
 
 - Weather — [Open-Meteo](https://open-meteo.com)
 - Quotes — [ZenQuotes](https://zenquotes.io)
